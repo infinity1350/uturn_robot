@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<launch>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       ARGUMENTS
+  ═══════════════════════════════════════════════════════════════ -->
+  <arg name="world"       default="$(find uturn_robot)/worlds/gangway.world"/>
+  <arg name="urdf"        default="$(find uturn_robot)/urdf/robot.urdf.xacro"/>
+  <arg name="rviz_config" default="$(find uturn_robot)/rviz/uturn.rviz"/>
+
+  <!-- Robot spawn pose — centre of gangway, facing +X -->
+  <!-- Gangway Y: 0.0 to 2.0  → centre = 1.0                  -->
+  <!-- z set so wheels touch ground (wheel_radius=0.1)          -->
+  <arg name="robot_x"   default="0.0"/>
+  <arg name="robot_y"   default="1.0"/>
+  <arg name="robot_z"   default="0.1"/>
+  <arg name="robot_yaw" default="0.0"/>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       ROBOT DESCRIPTION
+  ═══════════════════════════════════════════════════════════════ -->
+  <param name="robot_description"
+         command="$(find xacro)/xacro $(arg urdf)"/>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       GAZEBO
+  ═══════════════════════════════════════════════════════════════ -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name"  value="$(arg world)"/>
+    <arg name="paused"      value="false"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui"         value="true"/>
+    <arg name="headless"    value="false"/>
+    <arg name="debug"       value="false"/>
+  </include>
+
+  <!-- Spawn robot URDF into Gazebo -->
+  <node name="spawn_robot" pkg="gazebo_ros" type="spawn_model"
+        args="-urdf -model diff_robot
+              -param robot_description
+              -x $(arg robot_x)
+              -y $(arg robot_y)
+              -z $(arg robot_z)
+              -Y $(arg robot_yaw)"
+        output="screen"/>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       STATE PUBLISHERS
+  ═══════════════════════════════════════════════════════════════ -->
+  <node name="robot_state_publisher" pkg="robot_state_publisher"
+        type="robot_state_publisher" output="screen">
+    <param name="publish_frequency" value="50"/>
+    <param name="use_tf_static"     value="true"/>
+  </node>
+
+  <node name="joint_state_publisher" pkg="joint_state_publisher"
+        type="joint_state_publisher" output="screen"/>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       UTURN NODE  (C++ service server)
+  ═══════════════════════════════════════════════════════════════ -->
+  <node name="uturn_node" pkg="uturn_robot" type="uturn_node"
+        output="screen" required="true">
+    <!-- All topics are default: /scan, /odom, /cmd_vel, /do_uturn -->
+  </node>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       RVIZ
+  ═══════════════════════════════════════════════════════════════ -->
+  <node name="rviz" pkg="rviz" type="rviz"
+        args="-d $(arg rviz_config)"
+        output="screen"/>
+
+</launch>

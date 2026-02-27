@@ -1,0 +1,177 @@
+<?xml version="1.0"?>
+<robot name="diff_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ══════════════════════════════════════════════════════
+       PROPERTIES
+       Gangway : 2.0 m wide (Y-axis), open along X-axis
+       Robot   : 0.8 x 0.8 m footprint, 0.3 m tall body
+       Wheels  : radius 0.10 m, lateral separation 0.70 m
+       Diagonal half = sqrt(0.4^2 + 0.4^2) = 0.566 m
+       Safe arc radius = 0.9 - 0.566 = 0.334 m
+  ══════════════════════════════════════════════════════ -->
+  <xacro:property name="body_l"   value="0.8"/>
+  <xacro:property name="body_w"   value="0.8"/>
+  <xacro:property name="body_h"   value="0.30"/>
+  <xacro:property name="w_radius" value="0.10"/>
+  <xacro:property name="w_width"  value="0.05"/>
+  <xacro:property name="w_sep"    value="0.70"/>
+  <xacro:property name="caster_r" value="0.05"/>
+
+  <!-- base_footprint -->
+  <link name="base_footprint"/>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child  link="base_link"/>
+    <origin xyz="0 0 ${w_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- base_link -->
+  <link name="base_link">
+    <visual>
+      <geometry><box size="${body_l} ${body_w} ${body_h}"/></geometry>
+      <material name="blue"><color rgba="0.2 0.4 0.9 1.0"/></material>
+    </visual>
+    <collision>
+      <geometry><box size="${body_l} ${body_w} ${body_h}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="25.0"/>
+      <inertia ixx="0.80" ixy="0" ixz="0"
+               iyy="0.80" iyz="0" izz="1.20"/>
+    </inertial>
+  </link>
+
+  <!-- wheel macro -->
+  <xacro:macro name="wheel" params="name y_pos">
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child  link="${name}"/>
+      <origin xyz="0 ${y_pos} ${-body_h/2}" rpy="-1.5708 0 0"/>
+      <axis xyz="0 0 1"/>
+    </joint>
+    <link name="${name}">
+      <visual>
+        <geometry><cylinder radius="${w_radius}" length="${w_width}"/></geometry>
+        <material name="dark"><color rgba="0.1 0.1 0.1 1"/></material>
+      </visual>
+      <collision>
+        <geometry><cylinder radius="${w_radius}" length="${w_width}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="1.5"/>
+        <inertia ixx="0.005" ixy="0" ixz="0"
+                 iyy="0.005" iyz="0" izz="0.008"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+
+  <xacro:wheel name="left_wheel"  y_pos="${ w_sep/2}"/>
+  <xacro:wheel name="right_wheel" y_pos="${-w_sep/2}"/>
+
+  <!-- caster macro -->
+  <xacro:macro name="caster" params="name x_pos">
+    <joint name="${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child  link="${name}"/>
+      <origin xyz="${x_pos} 0 ${-body_h/2}" rpy="0 0 0"/>
+    </joint>
+    <link name="${name}">
+      <visual><geometry><sphere radius="${caster_r}"/></geometry>
+        <material name="grey"><color rgba="0.5 0.5 0.5 1"/></material>
+      </visual>
+      <collision><geometry><sphere radius="${caster_r}"/></geometry></collision>
+      <inertial>
+        <mass value="0.3"/>
+        <inertia ixx="0.0003" ixy="0" ixz="0"
+                 iyy="0.0003" iyz="0" izz="0.0003"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+
+  <xacro:caster name="front_caster" x_pos="${ body_l/2 - 0.1}"/>
+  <xacro:caster name="rear_caster"  x_pos="${-body_l/2 + 0.1}"/>
+
+  <!-- lidar -->
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child  link="lidar_link"/>
+    <origin xyz="0 0 ${body_h/2 + 0.06}" rpy="0 0 0"/>
+  </joint>
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="0.05" length="0.06"/></geometry>
+      <material name="red"><color rgba="0.9 0.1 0.1 1"/></material>
+    </visual>
+    <collision><geometry><cylinder radius="0.05" length="0.06"/></geometry></collision>
+    <inertial>
+      <mass value="0.2"/>
+      <inertia ixx="0.0002" ixy="0" ixz="0"
+               iyy="0.0002" iyz="0" izz="0.0002"/>
+    </inertial>
+  </link>
+
+  <!-- ══════════════════════════════════════════════════════
+       GAZEBO PLUGINS
+  ══════════════════════════════════════════════════════ -->
+  <gazebo>
+    <plugin name="differential_drive_controller"
+            filename="libgazebo_ros_diff_drive.so">
+      <updateRate>50</updateRate>
+      <leftJoint>left_wheel_joint</leftJoint>
+      <rightJoint>right_wheel_joint</rightJoint>
+      <wheelSeparation>${w_sep}</wheelSeparation>
+      <wheelDiameter>${w_radius * 2}</wheelDiameter>
+      <wheelAcceleration>2.0</wheelAcceleration>
+      <wheelTorque>50</wheelTorque>
+      <commandTopic>cmd_vel</commandTopic>
+      <odometryTopic>odom</odometryTopic>
+      <odometryFrame>odom</odometryFrame>
+      <robotBaseFrame>base_footprint</robotBaseFrame>
+      <odometrySource>world</odometrySource>
+      <publishTf>true</publishTf>
+      <publishOdomTF>true</publishOdomTF>
+      <publishWheelTF>false</publishWheelTF>
+      <publishWheelJointState>false</publishWheelJointState>
+      <rosDebugLevel>na</rosDebugLevel>
+    </plugin>
+  </gazebo>
+
+  <gazebo reference="lidar_link">
+    <sensor type="ray" name="lidar_sensor">
+      <visualize>true</visualize>
+      <update_rate>20</update_rate>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159265</min_angle>
+            <max_angle> 3.14159265</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.10</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </ray>
+      <plugin name="gazebo_ros_lidar" filename="libgazebo_ros_laser.so">
+        <topicName>scan</topicName>
+        <frameName>lidar_link</frameName>
+      </plugin>
+    </sensor>
+    <material>Gazebo/Red</material>
+  </gazebo>
+
+  <gazebo reference="base_link">  <material>Gazebo/Blue</material>  </gazebo>
+  <gazebo reference="left_wheel"> <material>Gazebo/Black</material> <mu1>1.0</mu1><mu2>1.0</mu2> </gazebo>
+  <gazebo reference="right_wheel"><material>Gazebo/Black</material> <mu1>1.0</mu1><mu2>1.0</mu2> </gazebo>
+  <gazebo reference="front_caster"><material>Gazebo/Grey</material>  <mu1>0.0</mu1><mu2>0.0</mu2> </gazebo>
+  <gazebo reference="rear_caster"> <material>Gazebo/Grey</material>  <mu1>0.0</mu1><mu2>0.0</mu2> </gazebo>
+
+</robot>

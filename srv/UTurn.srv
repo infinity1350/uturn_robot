@@ -1,0 +1,6 @@
+# UTurn.srv
+# Request: empty — just calling the service triggers the manoeuvre
+---
+# Response
+bool success
+string message
